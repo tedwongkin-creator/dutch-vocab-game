@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Lekker Nederlands! — Dutch A1–B2 Learning Game</title>
+  <meta name="description" content="Learn Dutch A1–B2 through English with 4 interactive games, de/het & V2 grammar lessons, graded reading & cloze passages, and offline PWA mode." />
+  <meta name="theme-color" content="#1a4373" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Lekker NL" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="tile-ribbon" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#home" class="brand" id="brand-link">
+        <span class="brand-mark" aria-hidden="true">🌷</span>
+        <span class="brand-text">
+          <span class="brand-name">Lekker Nederlands!</span>
+          <span class="brand-tagline" id="brand-tagline">Dutch A1–B2 Adventure</span>
+        </span>
+      </a>
+
+      <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-tab is-active" id="nav-home" type="button">Practice</button>
+        <button class="nav-tab" id="nav-grammar" type="button">Grammar A1–B2</button>
+        <button class="nav-tab" id="nav-reading" type="button">Reading &amp; Cloze</button>
+        <button class="nav-tab" id="nav-vocab" type="button">Vocabulary &amp; Mistakes</button>
+      </nav>
+
+      <div class="topbar-controls">
+        <div class="audio-controls">
+          <button class="ctrl-pill ctrl-accent" id="btn-accent" type="button" title="Switch Dutch accent (Netherlands NL / Belgium Flemish BE)">🇳🇱 NL</button>
+          <select class="ctrl-pill ctrl-select" id="select-speed" title="Choose Dutch speech speed" aria-label="Choose Dutch speech speed">
+            <option value="0.5">🐢 0.5x Very Slow</option>
+            <option value="0.65">🐢 0.65x Slow</option>
+            <option value="0.8" selected>🔊 0.8x Moderate</option>
+            <option value="1">⚡ 1.0x Normal</option>
+          </select>
+          <button class="ctrl-pill ctrl-mute" id="btn-mute" type="button" title="Toggle sound effects">🔊 Sound On</button>
+        </div>
+
+        <!-- Top-Right EN / NL One-Click Toggle -->
+        <div
+          class="lang-switch"
+          id="lang-switch"
+          role="group"
+          aria-label="Switch interface language (English / Nederlands)"
+          data-lang="en"
+        >
+          <button class="lang-opt is-active" id="lang-opt-en" type="button" aria-pressed="true">
+            EN
+          </button>
+          <button class="lang-opt" id="lang-opt-nl" type="button" aria-pressed="false">
+            NL
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== VIEW: HOME DASHBOARD ==================== -->
+    <section id="view-home" class="view">
+      <div class="hero-card" id="home-hero"></div>
+      <div id="install-tip-banner" class="install-tip is-hidden" role="note"></div>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title" id="step1-title">1. Choose Topic &amp; Difficulty</h2>
+          <span class="pool-badge" id="pool-count-badge"></span>
+        </div>
+        <div class="filter-chips" id="category-chips"></div>
+        <div class="level-row" id="level-chips"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title" id="step2-title">2. Pick a Game Mode</h2>
+        </div>
+        <div class="mode-grid" id="mode-grid"></div>
+      </section>
+
+      <section class="panel" id="cefr-roadmap-panel"></section>
+    </section>
+
+    <!-- ==================== VIEW: PLAY ARENA ==================== -->
+    <section id="view-play" class="view is-hidden">
+      <div class="play-topbar">
+        <button class="btn btn-ghost" id="btn-back-home" type="button">← Back Home</button>
+      </div>
+      <div class="game-hud" id="game-hud"></div>
+      <div class="game-arena" id="game-arena"></div>
+    </section>
+
+    <!-- ==================== VIEW: GRAMMAR GUIDE ==================== -->
+    <section id="view-grammar" class="view is-hidden">
+      <div id="grammar-root"></div>
+    </section>
+
+    <!-- ==================== VIEW: READING & CLOZE ==================== -->
+    <section id="view-reading" class="view is-hidden">
+      <div id="reading-root"></div>
+    </section>
+
+    <!-- ==================== VIEW: VOCABULARY LIBRARY ==================== -->
+    <section id="view-vocab" class="view is-hidden">
+      <div class="vocab-header">
+        <div>
+          <h1 class="vocab-title" id="vocab-title">Vocabulary &amp; Mistake Book</h1>
+          <p class="vocab-subtitle" id="vocab-subtitle"></p>
+        </div>
+        <button class="btn btn-primary" id="btn-open-add-word" type="button">+ Add Custom Word</button>
+      </div>
+
+      <div class="panel vocab-toolbar">
+        <div class="vocab-search-row">
+          <input
+            type="search"
+            id="vocab-search"
+            class="search-input"
+            placeholder="Search Dutch, English, or examples..."
+          />
+          <select id="vocab-cat-select" class="select-input"></select>
+        </div>
+        <div class="vocab-filter-row">
+          <div class="level-row" id="vocab-filter-tabs"></div>
+          <div class="vocab-right-bar">
+            <span class="vocab-count" id="vocab-count-label"></span>
+            <button class="btn btn-amber btn-sm" id="btn-practice-filtered" type="button"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="vocab-grid" id="vocab-list"></div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL: RESULTS ==================== -->
+  <div class="modal-backdrop" id="results-modal" role="dialog" aria-modal="true">
+    <div class="modal-card modal-results" id="results-modal-body"></div>
+  </div>
+
+  <!-- ==================== MODAL: ADD CUSTOM WORD ==================== -->
+  <div class="modal-backdrop" id="add-word-modal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="modal-add-title">Add Custom Dutch Word</h2>
+        <button class="modal-close" id="btn-close-add" type="button" aria-label="Close">×</button>
+      </div>
+      <form id="add-word-form" class="modal-form">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="input-nl" id="lbl-nl">Dutch Word or Phrase *</label>
+            <input type="text" id="input-nl" required />
+          </div>
+          <div class="form-group">
+            <label for="input-pron" id="lbl-pron">Pronunciation Tip</label>
+            <input type="text" id="input-pron" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="input-en" id="lbl-en">English Meaning *</label>
+            <input type="text" id="input-en" />
+          </div>
+          <div class="form-group">
+            <label for="input-nldef" id="lbl-nldef">Dutch Definition</label>
+            <input type="text" id="input-nldef" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="input-pos" id="lbl-pos">Part of Speech</label>
+            <select id="input-pos"></select>
+          </div>
+          <div class="form-group">
+            <label for="input-level" id="lbl-level">Level</label>
+            <select id="input-level">
+              <option value="A1">A1</option>
+              <option value="A2">A2</option>
+              <option value="B1">B1</option>
+              <option value="B2">B2</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="input-ex-nl" id="lbl-ex-nl">Dutch Example</label>
+          <input type="text" id="input-ex-nl" />
+        </div>
+        <div class="form-group">
+          <label for="input-ex-en" id="lbl-ex-en">English Translation</label>
+          <input type="text" id="input-ex-en" />
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" id="btn-cancel-add" type="button">Cancel</button>
+          <button class="btn btn-primary" id="btn-save-add" type="submit">Save Word</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar (shown on <= 768px) -->
+  <nav class="mobile-tabbar" id="mobile-tabbar" aria-label="Mobile navigation">
+    <button class="mobile-tab is-active" id="mnav-home" type="button">
+      <span class="mobile-tab-ico" aria-hidden="true">🎮</span>
+      <span class="mobile-tab-lbl">Play</span>
+    </button>
+    <button class="mobile-tab" id="mnav-grammar" type="button">
+      <span class="mobile-tab-ico" aria-hidden="true">📘</span>
+      <span class="mobile-tab-lbl">Grammar</span>
+    </button>
+    <button class="mobile-tab" id="mnav-reading" type="button">
+      <span class="mobile-tab-ico" aria-hidden="true">📖</span>
+      <span class="mobile-tab-lbl">Reading</span>
+    </button>
+    <button class="mobile-tab" id="mnav-vocab" type="button">
+      <span class="mobile-tab-ico" aria-hidden="true">🗂️</span>
+      <span class="mobile-tab-lbl">Vocab</span>
+    </button>
+  </nav>
+
+  <!-- Toast notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="data/vocabulary.js"></script>
+  <script src="data/grammar.js"></script>
+  <script src="data/grammar_extra.js"></script>
+  <script src="data/reading.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="data/glossary.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/games.js"></script>
+  <script src="js/grammar.js"></script>
+  <script src="js/reading.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "name": "Lekker Nederlands! — Dutch A1–B2 Learning Game",
+  "short_name": "Lekker NL",
+  "description": "Learn Dutch (A1–B2) through English with interactive games, de/het & V2 grammar lessons, graded reading & cloze passages, and offline PWA support.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#faf8f4",
+  "theme_color": "#1a4373",
+  "lang": "en",
+  "categories": ["education", "games"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
