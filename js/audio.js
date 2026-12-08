@@ -2,6 +2,8 @@
   let audioCtx = null;
   let cachedVoices = [];
   let bestVoiceCache = {};
+  let speechSessionId = 0;
+  let activeUtterance = null;
 
   const ROBOTIC_VOICE_RE =
     /\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|espeak)\b/i;
@@ -145,6 +147,8 @@
     scoreVoice,
 
     stopSpeech() {
+      speechSessionId += 1;
+      activeUtterance = null;
       try {
         if ('speechSynthesis' in window) {
           window.speechSynthesis.cancel();
@@ -155,9 +159,11 @@
     speak(text, options = {}) {
       if (!text) return false;
       if (!('speechSynthesis' in window)) return false;
+      const mySession = ++speechSessionId;
       try {
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(text);
+        activeUtterance = utter;
         const accent =
           options.accent || (window.Storage ? window.Storage.getAccent() : 'nl-NL');
         const baseRate = window.Storage ? window.Storage.getSpeechRate() : 0.8;
@@ -180,9 +186,26 @@
         utter.rate = Math.max(0.4, Math.min(1.2, rate));
         utter.pitch = 1.0;
 
+        let ended = false;
+        const handleDone = () => {
+          if (ended) return;
+          ended = true;
+          if (activeUtterance === utter) activeUtterance = null;
+          if (mySession !== speechSessionId) return;
+          if (typeof options.onEnd === 'function') {
+            try {
+              options.onEnd();
+            } catch (err) {}
+          }
+        };
+
+        utter.onend = handleDone;
+        utter.onerror = handleDone;
+
         window.speechSynthesis.speak(utter);
         return true;
       } catch (e) {
+        activeUtterance = null;
         return false;
       }
     },

@@ -4,8 +4,12 @@
     levelFilter: 'all',
     activePassageId: null,
     activeTab: 'read',
+    viewMode: 'article', // 'article' | 'lines'
     showAllTrans: false,
     openBreakdowns: new Set(),
+    speakingIdx: null,
+    isPlayingAll: false,
+    playToken: 0,
     cloze: null,
     quiz: null,
   };
@@ -47,6 +51,127 @@
     return document.getElementById('reading-root');
   }
 
+  function getArticleStats(passage) {
+    const text = (passage && passage.sentences ? passage.sentences : [])
+      .map((s) => s.text || '')
+      .join(' ')
+      .trim();
+    const words = text ? text.split(/\s+/).length : 0;
+    const mins = Math.max(1, Math.round(words / 130));
+    return { words, mins };
+  }
+
+  function syncSpeakingUI() {
+    const root = getRoot();
+    if (!root) return;
+    let activeEl = null;
+    root.querySelectorAll('[data-sent-idx]').forEach((el) => {
+      const isNow = rState.speakingIdx !== null && Number(el.dataset.sentIdx) === rState.speakingIdx;
+      el.classList.toggle('is-speaking', isNow);
+      if (isNow) activeEl = el;
+    });
+
+    if (activeEl && rState.isPlayingAll) {
+      try {
+        activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (e) {}
+    }
+
+    const playBtn = document.getElementById('btn-rd-play-all');
+    if (playBtn && window.I18n) {
+      const t = window.I18n.t.bind(window.I18n);
+      const passage = getPassageById(rState.activePassageId);
+      const total = passage ? passage.sentences.length : 0;
+      if (rState.isPlayingAll && rState.speakingIdx !== null) {
+        playBtn.textContent = `🔊 ${t('readingPlayingNow', {
+          current: rState.speakingIdx + 1,
+          total,
+        })}`;
+        playBtn.classList.add('is-playing');
+      } else {
+        playBtn.textContent = `🔊 ${t('readingPlayAll')}`;
+        playBtn.classList.remove('is-playing');
+      }
+    }
+  }
+
+  function stopReadingPlayback(updateUi = true) {
+    rState.playToken += 1;
+    rState.isPlayingAll = false;
+    rState.speakingIdx = null;
+    if (window.AudioFX && window.AudioFX.stopSpeech) {
+      window.AudioFX.stopSpeech();
+    }
+    if (updateUi) syncSpeakingUI();
+  }
+
+  function playAllSequentially(passage) {
+    if (!passage || !passage.sentences || !passage.sentences.length) return;
+    stopReadingPlayback(false);
+    const token = ++rState.playToken;
+    rState.isPlayingAll = true;
+
+    const speakNext = (idx) => {
+      const viewEl = document.getElementById('view-reading');
+      if (
+        token !== rState.playToken ||
+        rState.subView !== 'detail' ||
+        rState.activePassageId !== passage.id ||
+        rState.activeTab !== 'read' ||
+        (viewEl && viewEl.classList.contains('is-hidden'))
+      ) {
+        rState.isPlayingAll = false;
+        rState.speakingIdx = null;
+        return;
+      }
+      if (idx >= passage.sentences.length) {
+        rState.isPlayingAll = false;
+        rState.speakingIdx = null;
+        syncSpeakingUI();
+        return;
+      }
+      rState.speakingIdx = idx;
+      syncSpeakingUI();
+      const started =
+        window.AudioFX &&
+        window.AudioFX.speak(passage.sentences[idx].text, {
+          onEnd: () => {
+            if (token !== rState.playToken) return;
+            speakNext(idx + 1);
+          },
+        });
+      if (!started) {
+        rState.isPlayingAll = false;
+        rState.speakingIdx = null;
+        syncSpeakingUI();
+      }
+    };
+
+    speakNext(0);
+  }
+
+  function playSingleSentence(passage, idx) {
+    if (!passage || !passage.sentences || !passage.sentences[idx]) return;
+    stopReadingPlayback(false);
+    const token = ++rState.playToken;
+    rState.isPlayingAll = false;
+    rState.speakingIdx = idx;
+    syncSpeakingUI();
+    const started =
+      window.AudioFX &&
+      window.AudioFX.speak(passage.sentences[idx].text, {
+        onEnd: () => {
+          if (token !== rState.playToken) return;
+          rState.speakingIdx = null;
+          syncSpeakingUI();
+        },
+      });
+    if (!started) {
+      rState.speakingIdx = null;
+      syncSpeakingUI();
+    }
+  }
+
   function initClozeState(passage) {
     rState.cloze = {
       passageId: passage.id,
@@ -73,6 +198,7 @@
   function openPassage(passageId, tab = 'read') {
     const passage = getPassageById(passageId);
     if (!passage) return;
+    stopReadingPlayback(false);
     rState.activePassageId = passage.id;
     rState.subView = 'detail';
     rState.activeTab = tab;
@@ -82,6 +208,57 @@
     initQuizState(passage);
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function renderBreakdownCard(s, idx, showHeader) {
+    const t = window.I18n.t.bind(window.I18n);
+    const chunksHtml = (s.chunks || [])
+      .map(
+        (ch) => `
+        <button type="button" class="chunk-chip" data-rspeak="${escapeHtml(
+          ch.src
+        )}" title="${escapeHtml(t('listenTitle'))}">
+          <span class="chunk-src">🔊 ${escapeHtml(ch.src)}</span>
+          <span class="chunk-meaning">${escapeHtml(pickText(ch.meaning))}</span>
+        </button>
+      `
+      )
+      .join('');
+
+    const headerHtml = showHeader
+      ? `
+        <div class="article-bd-head">
+          <div class="article-bd-head-left">
+            <span class="reading-sent-num">${idx + 1}</span>
+            <span class="article-bd-sent-label">${escapeHtml(
+              t('readingSentenceLabel', { num: idx + 1 })
+            )}</span>
+          </div>
+          <div class="article-bd-head-actions">
+            <button type="button" class="btn-mini-audio" data-rspeak-idx="${idx}" title="${escapeHtml(
+              t('readingListenSentence')
+            )}">🔊</button>
+            <button type="button" class="article-bd-close" data-toggle-bd="${idx}" title="${escapeHtml(
+              t('readingHideBreakdownBtn')
+            )}" aria-label="${escapeHtml(t('readingHideBreakdownBtn'))}">✕</button>
+          </div>
+        </div>
+        <div class="article-bd-src">${escapeHtml(s.text)}</div>
+      `
+      : '';
+
+    return `
+      <div class="sentence-breakdown-card ${showHeader ? 'article-bd-card' : ''} pop-in">
+        ${headerHtml}
+        <div class="bd-translation">💬 ${escapeHtml(pickText(s.trans))}</div>
+        <div class="bd-section-label">${escapeHtml(t('readingBreakdownTitle'))}</div>
+        <div class="bd-chunks-grid">${chunksHtml}</div>
+        <div class="bd-note">
+          <strong>📘 ${escapeHtml(t('readingNoteLabel'))}:</strong>
+          <span>${escapeHtml(pickText(s.note))}</span>
+        </div>
+      </div>
+    `;
   }
 
   function renderList() {
@@ -108,6 +285,7 @@
       .map((p, idx) => {
         const prog = window.Storage.getReadingProgress(p.id);
         const completed = prog.clozeDone || prog.quizDone;
+        const stats = getArticleStats(p);
         return `
           <article class="reading-card ${completed ? 'is-completed' : ''}">
             <div class="grammar-unit-top">
@@ -137,6 +315,9 @@
             <p class="grammar-unit-summary">${escapeHtml(pickText(p.summary))}</p>
 
             <div class="reading-card-meta">
+              <span>⏱ ${escapeHtml(
+                t('readingMetaStats', { mins: stats.mins, words: stats.words })
+              )}</span>
               <span>📖 ${escapeHtml(
                 t('readingSentencesCount', { count: p.sentences.length })
               )}</span>
@@ -190,13 +371,76 @@
     });
   }
 
-  function renderReadTab(passage) {
+  function renderArticleViewBody(passage) {
     const t = window.I18n.t.bind(window.I18n);
-    const fullText = passage.sentences.map((s) => s.text).join(' ');
+    const groups = [];
+    const byPara = new Map();
 
+    passage.sentences.forEach((s, idx) => {
+      const pNum = s.para || 1;
+      if (!byPara.has(pNum)) {
+        const grp = { para: pNum, items: [] };
+        byPara.set(pNum, grp);
+        groups.push(grp);
+      }
+      byPara.get(pNum).items.push({ s, idx });
+    });
+
+    const parasHtml = groups
+      .map((grp) => {
+        const paraUid = `para_${passage.id}_${grp.para}`;
+        const sentsInline = grp.items
+          .map(({ s, idx }) => {
+            const isOpen = rState.openBreakdowns.has(idx);
+            const isSpeaking = rState.speakingIdx === idx;
+            const tokensHtml =
+              window.ExampleGlossary && window.ExampleGlossary.renderInlineTokens
+                ? window.ExampleGlossary.renderInlineTokens(s.text, paraUid)
+                : escapeHtml(s.text);
+            return `<span class="article-sent ${isSpeaking ? 'is-speaking' : ''} ${
+              isOpen ? 'is-bd-open' : ''
+            }" data-sent-idx="${idx}">${tokensHtml}<button type="button" class="article-bd-btn ${
+              isOpen ? 'is-open' : ''
+            }" data-toggle-bd="${idx}" title="${escapeHtml(
+              isOpen ? t('readingHideBreakdownBtn') : t('readingBreakdownBtn')
+            )}" aria-label="${escapeHtml(t('readingBreakdownBtn'))}">🔍</button></span>`;
+          })
+          .join(' ');
+
+        const paraTransHtml = rState.showAllTrans
+          ? `<div class="article-para-trans">
+              <span class="article-para-trans-tag">${escapeHtml(
+                t('readingParaTransLabel', { num: grp.para })
+              )}</span>
+              <span>${escapeHtml(grp.items.map(({ s }) => pickText(s.trans)).join(' '))}</span>
+            </div>`
+          : '';
+
+        const openCardsHtml = grp.items
+          .filter(({ idx }) => rState.openBreakdowns.has(idx))
+          .map(({ s, idx }) => renderBreakdownCard(s, idx, true))
+          .join('');
+
+        return `
+          <div class="article-para-group" data-ex-block="${escapeHtml(paraUid)}">
+            <p class="article-paragraph">${sentsInline}</p>
+            <div class="ex-word-popover is-hidden" id="popover-${escapeHtml(paraUid)}"></div>
+            ${paraTransHtml}
+            ${openCardsHtml ? `<div class="article-bd-stack">${openCardsHtml}</div>` : ''}
+          </div>
+        `;
+      })
+      .join('');
+
+    return `<div class="article-body">${parasHtml}</div>`;
+  }
+
+  function renderLinesViewBody(passage) {
+    const t = window.I18n.t.bind(window.I18n);
     const sentencesHtml = passage.sentences
       .map((s, idx) => {
         const isOpen = rState.openBreakdowns.has(idx);
+        const isSpeaking = rState.speakingIdx === idx;
         const interactiveLine = window.ExampleGlossary
           ? window.ExampleGlossary.renderInteractiveExample(s.text, null, {
               uid: `rd_${passage.id}_${idx}`,
@@ -204,30 +448,19 @@
             })
           : `<div class="ex-sentence-line">${escapeHtml(s.text)}</div>`;
 
-        const chunksHtml = (s.chunks || [])
-          .map(
-            (ch) => `
-            <button type="button" class="chunk-chip" data-rspeak="${escapeHtml(
-              ch.src
-            )}" title="${escapeHtml(t('listenTitle'))}">
-              <span class="chunk-src">🔊 ${escapeHtml(ch.src)}</span>
-              <span class="chunk-meaning">${escapeHtml(pickText(ch.meaning))}</span>
-            </button>
-          `
-          )
-          .join('');
-
         return `
-          <div class="reading-sentence-block ${isOpen ? 'is-breakdown-open' : ''}">
+          <div class="reading-sentence-block ${isOpen ? 'is-breakdown-open' : ''} ${
+          isSpeaking ? 'is-speaking' : ''
+        }" data-sent-idx="${idx}">
             <div class="reading-sentence-row">
               <div class="reading-sentence-main">
                 <span class="reading-sent-num">${idx + 1}</span>
                 <div class="reading-sentence-body">${interactiveLine}</div>
               </div>
               <div class="reading-sentence-actions">
-                <button type="button" class="btn-mini-audio" data-rspeak="${escapeHtml(
-                  s.text
-                )}" title="${escapeHtml(t('listenTitle'))}">🔊</button>
+                <button type="button" class="btn-mini-audio" data-rspeak-idx="${idx}" title="${escapeHtml(
+                  t('listenTitle')
+                )}">🔊</button>
                 <button type="button" class="btn-breakdown-toggle ${
                   isOpen ? 'is-open' : ''
                 }" data-toggle-bd="${idx}">
@@ -244,48 +477,64 @@
                 : ''
             }
 
-            ${
-              isOpen
-                ? `
-              <div class="sentence-breakdown-card pop-in">
-                <div class="bd-translation">💬 ${escapeHtml(pickText(s.trans))}</div>
-                <div class="bd-section-label">${escapeHtml(t('readingBreakdownTitle'))}</div>
-                <div class="bd-chunks-grid">${chunksHtml}</div>
-                <div class="bd-note">
-                  <strong>📘 ${escapeHtml(t('readingNoteLabel'))}:</strong>
-                  <span>${escapeHtml(pickText(s.note))}</span>
-                </div>
-              </div>
-            `
-                : ''
-            }
+            ${isOpen ? renderBreakdownCard(s, idx, false) : ''}
           </div>
         `;
       })
       .join('');
 
+    return `<div class="reading-sentences-list">${sentencesHtml}</div>`;
+  }
+
+  function renderReadTab(passage) {
+    const t = window.I18n.t.bind(window.I18n);
+    const isArticle = rState.viewMode !== 'lines';
+    const playLabel =
+      rState.isPlayingAll && rState.speakingIdx !== null
+        ? t('readingPlayingNow', {
+            current: rState.speakingIdx + 1,
+            total: passage.sentences.length,
+          })
+        : t('readingPlayAll');
+
     return `
       <div class="panel reading-panel">
         <div class="reading-toolbar">
           <div class="reading-toolbar-left">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-rd-play-all" data-full-text="${escapeHtml(
-              fullText
-            )}">🔊 ${escapeHtml(t('readingPlayAll'))}</button>
+            <button type="button" class="btn btn-primary btn-sm ${
+              rState.isPlayingAll ? 'is-playing' : ''
+            }" id="btn-rd-play-all">🔊 ${escapeHtml(playLabel)}</button>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-rd-stop-audio">⏹ ${escapeHtml(
               t('readingStopAudio')
             )}</button>
           </div>
-          <button type="button" class="btn btn-ghost btn-sm ${
-            rState.showAllTrans ? 'is-active-soft' : ''
-          }" id="btn-rd-toggle-trans">
-            🌐 ${escapeHtml(
-              rState.showAllTrans ? t('readingHideTrans') : t('readingShowTrans')
-            )}
-          </button>
+          <div class="reading-toolbar-right">
+            <div class="reading-view-toggle" role="group">
+              <button type="button" class="reading-view-opt ${
+                isArticle ? 'is-active' : ''
+              }" data-rview="article" aria-pressed="${isArticle}">${escapeHtml(
+      t('readingViewArticle')
+    )}</button>
+              <button type="button" class="reading-view-opt ${
+                !isArticle ? 'is-active' : ''
+              }" data-rview="lines" aria-pressed="${!isArticle}">${escapeHtml(
+      t('readingViewLines')
+    )}</button>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm ${
+              rState.showAllTrans ? 'is-active-soft' : ''
+            }" id="btn-rd-toggle-trans">
+              🌐 ${escapeHtml(
+                rState.showAllTrans ? t('readingHideTrans') : t('readingShowTrans')
+              )}
+            </button>
+          </div>
         </div>
 
-        <div class="reading-tap-hint">${escapeHtml(t('readingTapHint'))}</div>
-        <div class="reading-sentences-list">${sentencesHtml}</div>
+        <div class="reading-tap-hint">${escapeHtml(
+          isArticle ? t('readingTapHintArticle') : t('readingTapHint')
+        )}</div>
+        ${isArticle ? renderArticleViewBody(passage) : renderLinesViewBody(passage)}
       </div>
     `;
   }
@@ -300,7 +549,7 @@
 
     let passageHtml = '';
     for (let i = 0; i < parts.length; i++) {
-      passageHtml += escapeHtml(parts[i]);
+      passageHtml += escapeHtml(parts[i]).replace(/\n\n/g, '<span class="cloze-para-break"></span>');
       if (i < blanks.length) {
         const b = blanks[i];
         const chosen = cs.selections[i] || '';
@@ -486,7 +735,9 @@
 
     return `
       <div class="panel reading-panel">
-        <p class="reading-instruction">${escapeHtml(t('readingQuizInstruction'))}</p>
+        <p class="reading-instruction">${escapeHtml(
+          t('readingQuizInstruction', { count: passage.comprehension.length })
+        )}</p>
         <div class="reading-quiz-list">${cardsHtml}</div>
         ${summaryHtml}
       </div>
@@ -504,6 +755,7 @@
 
     const t = window.I18n.t.bind(window.I18n);
     const prog = window.Storage.getReadingProgress(passage.id);
+    const stats = getArticleStats(passage);
 
     let tabBody = '';
     if (rState.activeTab === 'cloze') tabBody = renderClozeTab(passage);
@@ -538,6 +790,9 @@
           <span class="grammar-hero-icon">${passage.icon}</span>
           <span class="badge badge-level">${escapeHtml(passage.level)}</span>
           <span class="grammar-hero-nl">${escapeHtml(passage.nlTitle)}</span>
+          <span class="reading-hero-meta">⏱ ${escapeHtml(
+            t('readingMetaStats', { mins: stats.mins, words: stats.words })
+          )}</span>
         </div>
         <h1 class="grammar-lesson-title">${escapeHtml(pickText(passage.title))}</h1>
         <p class="grammar-lesson-summary">${escapeHtml(pickText(passage.summary))}</p>
@@ -559,31 +814,55 @@
     `;
 
     document.getElementById('btn-rd-back').addEventListener('click', () => {
-      if (window.AudioFX && window.AudioFX.stopSpeech) window.AudioFX.stopSpeech();
+      stopReadingPlayback(false);
       rState.subView = 'list';
       render();
     });
 
     root.querySelectorAll('[data-rtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        rState.activeTab = btn.dataset.rtab;
-        renderDetail();
+        if (btn.dataset.rtab !== rState.activeTab) {
+          stopReadingPlayback(false);
+          rState.activeTab = btn.dataset.rtab;
+          renderDetail();
+        }
+      });
+    });
+
+    root.querySelectorAll('[data-rview]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMode = btn.dataset.rview === 'lines' ? 'lines' : 'article';
+        if (rState.viewMode !== nextMode) {
+          rState.viewMode = nextMode;
+          renderDetail();
+        }
       });
     });
 
     root.querySelectorAll('[data-rspeak]').forEach((btn) => {
-      btn.addEventListener('click', () => window.AudioFX.speak(btn.dataset.rspeak));
+      btn.addEventListener('click', () => {
+        stopReadingPlayback(true);
+        window.AudioFX.speak(btn.dataset.rspeak);
+      });
+    });
+
+    root.querySelectorAll('[data-rspeak-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        playSingleSentence(passage, Number(btn.dataset.rspeakIdx));
+      });
     });
 
     const playAllBtn = document.getElementById('btn-rd-play-all');
     if (playAllBtn) {
-      playAllBtn.addEventListener('click', () => window.AudioFX.speak(playAllBtn.dataset.fullText));
+      playAllBtn.addEventListener('click', () => {
+        playAllSequentially(passage);
+      });
     }
 
     const stopBtn = document.getElementById('btn-rd-stop-audio');
     if (stopBtn) {
       stopBtn.addEventListener('click', () => {
-        if (window.AudioFX && window.AudioFX.stopSpeech) window.AudioFX.stopSpeech();
+        stopReadingPlayback(true);
       });
     }
 
@@ -596,7 +875,8 @@
     }
 
     root.querySelectorAll('[data-toggle-bd]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const idx = Number(btn.dataset.toggleBd);
         if (rState.openBreakdowns.has(idx)) rState.openBreakdowns.delete(idx);
         else rState.openBreakdowns.add(idx);
@@ -696,6 +976,7 @@
   window.ReadingModule = {
     render,
     resetToList() {
+      stopReadingPlayback(false);
       rState.subView = 'list';
       render();
     },

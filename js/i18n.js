@@ -242,22 +242,31 @@
       // Reading & Cloze module
       readingTitle: 'A1–B2 Reading & Cloze Passages',
       readingSubtitle:
-        '8 graded Dutch passages with tap-any-word translations, sentence-by-sentence breakdown cards, cloze fill-in-the-blank, and comprehension quizzes.',
+        '8 graded multi-paragraph Dutch articles with clickable words, sentence breakdowns, 8-blank cloze tests, and comprehension quizzes.',
       readingCompletedStat: 'Completed {done} / {total} passages',
       readingBackList: 'Back to Passages',
       readingReadTab: '📖 Read & Breakdown',
       readingClozeTab: '📝 Cloze Passage',
       readingQuizTab: '🔍 Comprehension',
+      readingViewArticle: '📄 Article',
+      readingViewLines: '☰ Line-by-Line',
       readingPlayAll: 'Listen All',
+      readingPlayingNow: 'Reading {current}/{total}...',
       readingStopAudio: 'Stop Audio',
       readingShowTrans: 'Show Translation',
       readingHideTrans: 'Hide Translation',
       readingTapHint:
         '💡 Tap any Dutch word for its meaning, or click "🔍 Break down" beside any sentence for phrase chunks & grammar notes',
+      readingTapHintArticle:
+        '💡 Tap any Dutch word for its meaning, or click 🔍 after any sentence for its full breakdown card',
       readingBreakdownBtn: 'Break down',
       readingHideBreakdownBtn: 'Hide',
       readingBreakdownTitle: 'Phrase Breakdown (Tap any chunk to hear)',
       readingNoteLabel: 'Grammar / Culture Note',
+      readingSentenceLabel: 'Sentence {num}',
+      readingListenSentence: 'Listen to sentence',
+      readingParaTransLabel: 'Paragraph {num}',
+      readingMetaStats: '~{mins} min · {words} words',
       readingClozeInstruction:
         'Select the best Dutch word for each blank in the passage, then click "Check All Blanks".',
       readingClozeSelectPh: '— Choose —',
@@ -267,7 +276,7 @@
       readingClozeResult: 'Cloze score: {correct} / {total} ({pct}%) · +{xp} XP',
       readingClozeExplainTitle: 'Blank-by-Blank Explanations',
       readingQuizInstruction:
-        'Answer these 4 comprehension questions (main idea, detail, inference & True/False) based on the passage.',
+        'Answer these {count} comprehension questions (main idea, detail, inference, tone & True/False) based on the article.',
       readingEvidenceLabel: 'Text evidence:',
       readingQuizScoreTitle: 'Comprehension Complete!',
       readingQuizSummary: 'Scored {correct} / {total} ({pct}%) · +{xp} XP',
@@ -557,22 +566,31 @@
       // Reading & Cloze module
       readingTitle: 'Lezen & Invulteksten (A1–B2)',
       readingSubtitle:
-        '8 teksten op niveau met tikbare woorden, zinsontleding per zin, invuloefeningen (Cloze) en tekstbegrip.',
+        '8 artikelen op niveau met alinea’s, tikbare woorden, zinsontleding, invuloefeningen met 8 vakjes en tekstbegrip.',
       readingCompletedStat: '{done} / {total} teksten afgerond',
       readingBackList: 'Terug naar teksten',
       readingReadTab: '📖 Lezen & Ontleden',
       readingClozeTab: '📝 Invultekst',
       readingQuizTab: '🔍 Tekstbegrip',
+      readingViewArticle: '📄 Artikel',
+      readingViewLines: '☰ Zin voor zin',
       readingPlayAll: 'Lees alles voor',
+      readingPlayingNow: 'Leest voor {current}/{total}...',
       readingStopAudio: 'Stop audio',
       readingShowTrans: 'Toon vertaling',
       readingHideTrans: 'Verberg vertaling',
       readingTapHint:
         '💡 Tik op elk woord voor de vertaling, of klik op "🔍 Ontleed" naast een zin voor zinsdelen en grammaticatips',
+      readingTapHintArticle:
+        '💡 Tik op elk woord voor de betekenis, of klik op 🔍 na een zin voor zinsontleding en grammaticatips',
       readingBreakdownBtn: 'Ontleed',
       readingHideBreakdownBtn: 'Verberg',
       readingBreakdownTitle: 'Zinsdelen (tik op een deel om te luisteren)',
       readingNoteLabel: 'Grammatica- / Cultuurtip',
+      readingSentenceLabel: 'Zin {num}',
+      readingListenSentence: 'Luister naar zin',
+      readingParaTransLabel: 'Alinea {num}',
+      readingMetaStats: '~{mins} min · {words} woorden',
       readingClozeInstruction:
         'Kies het juiste woord voor elk vakje in de tekst en klik op "Alles nakijken".',
       readingClozeSelectPh: '— Kies —',
@@ -582,7 +600,7 @@
       readingClozeResult: 'Score invultekst: {correct} / {total} ({pct}%) · +{xp} XP',
       readingClozeExplainTitle: 'Uitleg per vakje',
       readingQuizInstruction:
-        'Beantwoord deze 4 vragen over hoofdgedachte, details en Waar/Niet waar.',
+        'Beantwoord deze {count} vragen over hoofdgedachte, details, nuance en Waar/Niet waar.',
       readingEvidenceLabel: 'Bewijs in tekst:',
       readingQuizScoreTitle: 'Tekstbegrip afgerond!',
       readingQuizSummary: 'Score: {correct} / {total} ({pct}%) · +{xp} XP',
